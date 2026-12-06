@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a1310">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Futbol İzləyici">
+<meta name="description" content="Futbol üçün canlı sürət, məsafə və sprint izləyicisi">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Futbol İzləyici — Sürət · Məsafə · Sprint</title>
+<style>
+:root{
+  --bg:#0a1310; --tile:#10201a; --line:#1d3b2f; --txt:#e8f5ef; --mut:#7fa393;
+  --acc:#a3e635; --hot:#ff7a1a; --red:#ff6b6b;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0}
+body{
+  background:radial-gradient(1200px 700px at 50% -10%, #123024 0%, var(--bg) 55%);
+  color:var(--txt);
+  font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height:100vh;
+  padding:calc(12px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+  -webkit-user-select:none; user-select:none;
+}
+header{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px}
+.brand{font-weight:800; letter-spacing:.06em; font-size:15px}
+.gps{font-size:12px; color:var(--mut); text-align:right}
+.gps.ok{color:var(--acc)} .gps.err{color:var(--red)}
+
+#banner{
+  display:none; margin-bottom:10px; padding:12px 14px; border-radius:16px;
+  background:linear-gradient(90deg,#ff7a1a,#ff4d00); color:#1a0a00;
+  font-weight:900; font-size:24px; letter-spacing:.12em; text-align:center;
+  animation:pulse .7s ease-in-out infinite alternate;
+}
+#banner.on{display:block}
+#banner small{font-size:15px; letter-spacing:.04em; margin-left:8px}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.02)}}
+
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.tile{
+  background:var(--tile); border:1px solid var(--line); border-radius:16px;
+  padding:12px 14px; transition:border-color .2s, box-shadow .2s;
+}
+.tile.hero{grid-column:1 / -1; background:linear-gradient(135deg,#132b21,#0e1c17); border-color:#26503e}
+.tile.wide{grid-column:1 / -1}
+.tile.hot{border-color:var(--hot); box-shadow:0 0 18px rgba(255,122,26,.35)}
+.label{font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:700}
+.value{display:flex; align-items:baseline; gap:6px; margin-top:2px}
+.num{font-size:34px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums}
+.hero .num{font-size:72px}
+.tile.hot .num{color:var(--hot)}
+.num.acc{color:var(--acc)}
+.unit{font-size:14px; color:var(--mut); font-weight:600}
+.sub{font-size:12px; color:var(--mut); margin-top:5px}
+
+.controls{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.btn{
+  appearance:none; border:0; border-radius:16px; padding:17px 10px;
+  font-size:18px; font-weight:900; letter-spacing:.1em; cursor:pointer;
+  font-family:inherit;
+}
+.btn.go{background:linear-gradient(180deg,#b7f34a,#84cc16); color:#0a1310}
+.btn.pause{background:#1d3b2f; color:var(--txt); border:1px solid #2c5546}
+.btn.stop{background:#3a1414; color:#ff9b9b; border:1px solid #5b2020}
+.btn:active{transform:scale(.97)}
+.btn.wide{grid-column:1 / -1}
+.hidden{display:none !important}
+
+.card{
+  background:var(--tile); border:1px solid var(--line); border-radius:16px;
+  padding:13px 14px; margin-top:12px;
+}
+.row{display:flex; justify-content:space-between; align-items:center; gap:8px}
+.ctitle{font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:700}
+.cval{font-weight:800; font-size:15px}
+.hint{font-size:12px; color:var(--mut); margin-top:7px; line-height:1.45}
+input[type=range]{width:100%; margin-top:11px; accent-color:var(--acc); height:28px}
+.link{
+  background:none; border:0; color:var(--red); font-size:13px; font-weight:700;
+  cursor:pointer; font-family:inherit; padding:4px;
+}
+.hist{list-style:none; margin:9px 0 0; padding:0}
+.hist li{
+  display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  font-size:13.5px; padding:9px 0; border-top:1px solid #163026;
+  color:#cfe8dc; font-variant-numeric:tabular-nums;
+}
+.hist li:first-child{border-top:0}
+.hist li b{color:var(--acc)}
+.hist .empty{color:var(--mut); border-top:0; justify-content:center}
+footer{margin-top:16px; font-size:12px; color:var(--mut); line-height:1.55; text-align:center}
+#toast{
+  position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(20px); opacity:0; pointer-events:none;
+  background:#000d; border:1px solid #2c5546; color:var(--txt);
+  padding:11px 18px; border-radius:999px; font-size:14px; font-weight:700;
+  transition:.25s; max-width:92vw; text-align:center; z-index:50;
+}
+#toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">⚽ FUTBOL İZLƏYİCİ</div>
+  <div id="gps" class="gps">GPS: gözlənir…</div>
+</header>
+
+<div id="banner">SPRINT!<small><span id="bannerSpd">0</span> km/s</small></div>
+
+<main class="grid">
+  <div id="hero" class="tile hero">
+    <div class="label">İNDİKİ SÜRƏT</div>
+    <div class="value"><span id="cur" class="num">0.0</span><span class="unit">km/s</span></div>
+  </div>
+
+  <div class="tile">
+    <div class="label">ƏN YÜKSƏK SÜRƏT</div>
+    <div class="value"><span id="max" class="num acc">0.0</span><span class="unit">km/s</span></div>
+  </div>
+
+  <div class="tile">
+    <div class="label">MƏS AFƏ</div>
+    <div class="value"><span id="dist" class="num">0</span><span id="distUnit" class="unit">m</span></div>
+  </div>
+
+  <div class="tile">
+    <div class="label">VAXT</div>
+    <div class="value"><span id="time" class="num">00:00</span></div>
+  </div>
+
+  <div class="tile">
+    <div class="label">ORTA SÜRƏT</div>
+    <div class="value"><span id="avg" class="num">0.0</span><span class="unit">km/s</span></div>
+  </div>
+
+  <div class="tile wide">
+    <div class="label">SPRINT</div>
+    <div class="value"><span id="sc" class="num">0</span><span class="unit">dəfə</span></div>
+    <div class="sub">ən yaxşı <b id="best">0.0</b> km/s · ümumi sprint <b id="sdist">0</b> m</div>
+  </div>
+</main>
+
+<div class="controls">
+  <button id="btnStart" class="btn go wide">BAŞLA</button>
+  <button id="btnPause" class="btn pause hidden">FASILƏ</button>
+  <button id="btnFinish" class="btn stop hidden">BİTİR</button>
+  <button id="btnResume" class="btn go wide hidden">DAVAM ET</button>
+</div>
+
+<section class="card">
+  <div class="row">
+    <span class="ctitle">SPRINT HƏDDİ</span>
+    <span class="cval"><span id="thVal">16</span> km/s</span>
+  </div>
+  <input type="range" id="th" min="10" max="30" step="0.5" value="16">
+  <div class="hint">Sürət həddi keçib 1.5 saniyə qalmaq sprint sayılır. Öz sürətinə uyğun düzəlt (adətən 15–18 km/s).</div>
+</section>
+
+<section class="card">
+  <div class="row">
+    <span class="ctitle">KEÇMİŞ SESSİYALAR</span>
+    <button id="btnClear" class="link">təmizlə</button>
+  </div>
+  <ul id="historyList" class="hist"><li class="empty">Hələ sessiya yoxdur</li></ul>
+</section>
+
+<footer>
+  iPhone: <b>Paylaş → «Ana Ekrana Əlavə et»</b> — tam ekran işləyir.<br>
+  Matç zamanı telefonu açıq saxla (GPS telefonundadır). Saat qolunda qalır.
+</footer>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var TH_KEY = 'futbol-izleyici-threshold';
+var HIST_KEY = 'futbol-izleyici-history';
+
+var S = {
+  state: 'idle',          // idle | running | paused
+  watchId: null,
+  samples: [],
+  distanceM: 0,
+  curMs: 0,
+  maxMs: 0,
+  elapsedMs: 0,
+  lastTickAt: 0,
+  sprintCount: 0,
+  bestSprintMs: 0,
+  sprintDistM: 0,
+  sprintActive: false,
+  sprintStart: 0,
+  sprintPeakMs: 0,
+  sprintDist0: 0,
+  thMs: 16 / 3.6,
+  wakeLock: null,
+  lastUpdateAt: 0,
+  gpsState: 'wait',       // wait | ok | err
+  gpsMsg: 'GPS: gözlənir…',
+  still: false,           // hərəkət kilidi: dayanıqda drif sıfır sayılır
+  lowStreak: 0,
+  upStreak: 0,
+  prevDerived: null
+};
+
+/* ---------- helpers ---------- */
+function haversine(aLat, aLon, bLat, bLon){
+  var R = 6371000, toR = Math.PI / 180;
+  var dLat = (bLat - aLat) * toR, dLon = (bLon - aLon) * toR;
+  var s = Math.sin(dLat/2)*Math.sin(dLat/2) +
+          Math.cos(aLat*toR)*Math.cos(bLat*toR)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function fmtTime(ms){
+  var t = Math.floor(ms/1000), m = Math.floor(t/60), s = t%60;
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+}
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+/* ---------- core ---------- */
+function processSample(t, lat, lon, acc, gpsSpd){
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  if (S.state !== 'running'){ return; }
+
+  // zəif siqnal: mövqeyə etibar etmə, sürət staleness-lə sıfırlanır
+  if (acc != null && acc > 30){
+    S.gpsState = 'wait';
+    S.gpsMsg = 'GPS: zəif siqnal…';
+    render();
+    return;
+  }
+
+  var hasGps = (typeof gpsSpd === 'number') && isFinite(gpsSpd) && gpsSpd >= 0 && gpsSpd < 14;
+  var prev = S.samples.length ? S.samples[S.samples.length - 1] : null;
+  var dt = prev ? (t - prev.t) / 1000 : 0;
+
+  if (prev && dt > 8){ S.samples.length = 0; prev = null; dt = 0; }
+
+  var rawCand = null;
+  var credit = 0;
+  var derived = false;
+
+  if (prev && dt > 0.25){
+    var seg = haversine(prev.lat, prev.lon, lat, lon);
+    if (seg > dt * 13 + 3){
+      // mövqe sıçrayışı (drift): izi yenidən qur
+      S.samples.length = 0;
+      prev = null;
+      rawCand = hasGps ? gpsSpd : null;
+    } else if (hasGps){
+      // cihazın öz sürəti əsasdır (dayanıqda 0 verir)
+      if (gpsSpd < 0.8){ rawCand = 0; }
+      else { rawCand = gpsSpd; if (seg >= 0.3) credit = seg; }
+    } else {
+      // OS sürəti yoxdur: mövqeyə əsaslan, amma dəqiqlik qapısı ilə
+      var floor = Math.max(0.6, (acc || 10) * 0.25);
+      if ((acc || 999) > 12) rawCand = 0;
+      else if (seg >= floor){ rawCand = seg / dt; credit = seg; derived = true; }
+      else rawCand = 0;
+    }
+  }
+  if (rawCand === null && hasGps) rawCand = gpsSpd;
+
+  if (rawCand !== null){
+    // tək böyük sıçrayış deyil, ardıcıl hərəkət olsun
+    if (derived){
+      var dRaw = rawCand;
+      if (rawCand > 4.4 && !(S.prevDerived > 2.2)){ rawCand = 0; credit = 0; }
+      S.prevDerived = dRaw;
+    } else S.prevDerived = null;
+
+    // ölü zolaq: 0.9 m/s-dan kiçik hərəkət drifdir
+    if (rawCand > 0 && rawCand < 0.9){ rawCand = 0; credit = 0; }
+
+    // hərəkət kilidi (OS sürəti olmayan cihazlarda): dayanıqda drif sıfır
+    if (!hasGps){
+      if (S.still){
+        if (rawCand > 1.6){
+          S.upStreak++;
+          if (S.upStreak >= 3){ S.still = false; S.upStreak = 0; }
+          else { rawCand = 0; credit = 0; }
+        } else { S.upStreak = 0; rawCand = 0; credit = 0; }
+      } else if (rawCand < 1.3){
+        S.lowStreak++;
+        if (S.lowStreak >= 4){ S.still = true; rawCand = 0; credit = 0; }
+      } else S.lowStreak = 0;
+    }
+
+    S.curMs = S.curMs * 0.45 + rawCand * 0.55;
+    if (rawCand > S.maxMs && rawCand < 13.5) S.maxMs = rawCand;
+    if (S.sprintActive && rawCand > S.sprintPeakMs) S.sprintPeakMs = rawCand;
+  }
+  if (credit > 0) S.distanceM += credit;
+
+  S.samples.push({ t:t, lat:lat, lon:lon, acc:(acc==null?999:acc) });
+  if (S.samples.length > 40) S.samples.shift();
+
+  S.gpsState = 'ok';
+  S.gpsMsg = (S.still || (hasGps && gpsSpd < 0.8)) ? 'GPS: aktiv ✓ · dayanıb' : 'GPS: aktiv ✓';
+  S.lastUpdateAt = Date.now();
+  render();
+}
+
+function closeSprint(now){
+  var dur = now - S.sprintStart;
+  if (dur >= 1500){
+    S.sprintCount++;
+    if (S.sprintPeakMs > S.bestSprintMs) S.bestSprintMs = S.sprintPeakMs;
+    S.sprintDistM += Math.max(0, S.distanceM - S.sprintDist0);
+  }
+  S.sprintActive = false;
+}
+
+function sprintTick(now){
+  var th = S.thMs;
+  if (S.state !== 'running'){
+    if (S.sprintActive) closeSprint(now);
+    return;
+  }
+  if (!S.sprintActive){
+    if (S.curMs >= th){
+      S.sprintActive = true;
+      S.sprintStart = now;
+      S.sprintPeakMs = S.curMs;
+      S.sprintDist0 = S.distanceM;
+    }
+  } else {
+    if (S.curMs > S.sprintPeakMs) S.sprintPeakMs = S.curMs;
+    if (S.curMs < th - 1.0) closeSprint(now);
+  }
+}
+
+function tick(){
+  var now = Date.now();
+  if (S.state === 'running'){
+    S.elapsedMs += now - S.lastTickAt;
+    S.lastTickAt = now;
+    if (S.lastUpdateAt > 0 && now - S.lastUpdateAt > 3000) S.curMs *= 0.8;
+    sprintTick(now);
+  }
+  render();
+}
+setInterval(tick, 250);
+
+/* ---------- UI render ---------- */
+function render(){
+  var curKmh = S.curMs * 3.6;
+  $('cur').textContent = curKmh < 0.5 ? '0.0' : curKmh.toFixed(1);
+  $('max').textContent = (S.maxMs * 3.6).toFixed(1);
+  var d = S.distanceM;
+  $('dist').textContent = d < 1000 ? String(Math.round(d)) : (d/1000).toFixed(2);
+  $('distUnit').textContent = d < 1000 ? 'm' : 'km';
+  $('time').textContent = fmtTime(S.elapsedMs);
+  $('avg').textContent = (S.elapsedMs > 0 ? (S.distanceM / (S.elapsedMs/1000) * 3.6) : 0).toFixed(1);
+  $('sc').textContent = S.sprintCount;
+  $('best').textContent = (S.bestSprintMs * 3.6).toFixed(1);
+  var liveSdist = S.sprintDistM + (S.sprintActive ? Math.max(0, S.distanceM - S.sprintDist0) : 0);
+  $('sdist').textContent = Math.round(liveSdist);
+
+  var hot = S.sprintActive && S.state === 'running';
+  $('banner').classList.toggle('on', hot);
+  $('bannerSpd').textContent = Math.round(S.sprintPeakMs * 3.6);
+  $('hero').classList.toggle('hot', hot);
+
+  var g = $('gps');
+  g.textContent = S.gpsMsg;
+  g.className = 'gps' + (S.gpsState === 'ok' ? ' ok' : S.gpsState === 'err' ? ' err' : '');
+}
+
+function updateButtons(){
+  var st = S.state;
+  $('btnStart').classList.toggle('hidden', st !== 'idle');
+  $('btnPause').classList.toggle('hidden', st !== 'running');
+  $('btnFinish').classList.toggle('hidden', st === 'idle');
+  $('btnResume').classList.toggle('hidden', st !== 'paused');
+}
+function setState(st){ S.state = st; updateButtons(); render(); }
+
+/* ---------- geolocation ---------- */
+function startWatch(){
+  if (!('geolocation' in navigator)){
+    S.gpsState = 'err'; S.gpsMsg = 'GPS dəstəklənmir'; return;
+  }
+  if (S.watchId != null) return;
+  S.gpsState = 'wait'; S.gpsMsg = 'GPS: gözlənir…';
+  S.watchId = navigator.geolocation.watchPosition(function(pos){
+    var c = pos.coords;
+    processSample(pos.timestamp, c.latitude, c.longitude, c.accuracy, c.speed);
+  }, function(err){
+    S.gpsState = 'err';
+    S.gpsMsg = err.code === 1 ? 'GPS icazəsi yoxdur' : 'GPS xətası (' + err.code + ')';
+    render();
+  }, { enableHighAccuracy:true, maximumAge:0, timeout:20000 });
+}
+function stopWatch(){
+  if (S.watchId != null){ navigator.geolocation.clearWatch(S.watchId); S.watchId = null; }
+}
+
+/* ---------- wake lock ---------- */
+function lockScreen(){
+  if (!('wakeLock' in navigator)) return;
+  try{
+    navigator.wakeLock.request('screen').then(function(w){ S.wakeLock = w; }).catch(function(){});
+  }catch(e){}
+}
+function unlockScreen(){
+  if (S.wakeLock){ try{ S.wakeLock.release(); }catch(e){} S.wakeLock = null; }
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible' && S.state === 'running') lockScreen();
+});
+
+/* ---------- session lifecycle ---------- */
+function resetSession(){
+  S.samples.length = 0;
+  S.distanceM = 0; S.curMs = 0; S.maxMs = 0; S.elapsedMs = 0;
+  S.sprintCount = 0; S.bestSprintMs = 0; S.sprintDistM = 0;
+  S.sprintActive = false; S.sprintPeakMs = 0; S.lastUpdateAt = 0;
+  S.still = false; S.lowStreak = 0; S.upStreak = 0; S.prevDerived = null;
+}
+function startSession(){
+  resetSession();
+  S.lastTickAt = Date.now();
+  setState('running');
+  startWatch();
+  lockScreen();
+}
+function pauseSession(){
+  if (S.state !== 'running') return;
+  sprintTick(Date.now());
+  if (S.sprintActive) closeSprint(Date.now());
+  S.curMs = 0;
+  setState('paused');
+  unlockScreen();
+}
+function resumeSession(){
+  if (S.state !== 'paused') return;
+  S.lastTickAt = Date.now();
+  setState('running');
+  lockScreen();
+}
+function finishSession(skipConfirm){
+  if (S.state === 'idle') return;
+  if (!skipConfirm && !window.confirm('Sessiya bitsin və yadda saxlanılsın?')) return;
+  sprintTick(Date.now());
+  if (S.sprintActive) closeSprint(Date.now());
+  stopWatch();
+  unlockScreen();
+
+  if (S.distanceM >= 30 || S.elapsedMs >= 30000){
+    saveHistory({
+      at: Date.now(),
+      durMs: S.elapsedMs,
+      distM: Math.round(S.distanceM),
+      maxKmh: +(S.maxMs * 3.6).toFixed(1),
+      sprints: S.sprintCount,
+      bestKmh: +(S.bestSprintMs * 3.6).toFixed(1)
+    });
+    renderHistory();
+    toast('Yadda saxlanıldı: ' + (S.distanceM/1000).toFixed(2) + ' km · ' +
+          (S.maxMs*3.6).toFixed(1) + ' km/s · ' + S.sprintCount + ' sprint');
+  } else {
+    toast('Sessiya çox qısa idi, saxlanılmadı');
+  }
+  resetSession();
+  S.gpsState = 'wait'; S.gpsMsg = 'GPS: gözlənir…';
+  setState('idle');
+}
+
+/* ---------- history ---------- */
+var MON = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr'];
+function loadHistory(){
+  try{ return JSON.parse(lsGet(HIST_KEY)) || []; }catch(e){ return []; }
+}
+function saveHistory(rec){
+  var h = loadHistory();
+  h.unshift(rec);
+  lsSet(HIST_KEY, JSON.stringify(h.slice(0, 50)));
+}
+function renderHistory(){
+  var h = loadHistory(), ul = $('historyList');
+  ul.innerHTML = '';
+  if (!h.length){
+    var e = document.createElement('li');
+    e.className = 'empty'; e.textContent = 'Hələ sessiya yoxdur';
+    ul.appendChild(e); return;
+  }
+  h.forEach(function(r){
+    var dt = new Date(r.at);
+    var li = document.createElement('li');
+    var left = document.createElement('span');
+    left.innerHTML = '<b>' + dt.getDate() + ' ' + MON[dt.getMonth()] + '</b> · ' +
+      (dt.getHours()<10?'0':'') + dt.getHours() + ':' + (dt.getMinutes()<10?'0':'') + dt.getMinutes();
+    var right = document.createElement('span');
+    right.innerHTML = (r.distM >= 1000 ? (r.distM/1000).toFixed(2)+' km' : r.distM+' m') +
+      ' · ' + r.maxKmh + ' km/s · ' + r.sprints + ' sprint';
+    li.appendChild(left); li.appendChild(right);
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 3000);
+}
+
+/* ---------- settings ---------- */
+function applyThreshold(v){
+  var val = Math.min(30, Math.max(10, parseFloat(v) || 16));
+  S.thMs = val / 3.6;
+  $('th').value = val;
+  $('thVal').textContent = val % 1 ? val.toFixed(1) : String(val);
+  lsSet(TH_KEY, String(val));
+}
+
+/* ---------- wiring ---------- */
+$('btnStart').addEventListener('click', startSession);
+$('btnPause').addEventListener('click', pauseSession);
+$('btnResume').addEventListener('click', resumeSession);
+$('btnFinish').addEventListener('click', function(){ finishSession(false); });
+$('th').addEventListener('input', function(){ applyThreshold(this.value); });
+$('btnClear').addEventListener('click', function(){
+  if (window.confirm('Bütün keçmiş silinsin?')){ lsSet(HIST_KEY, '[]'); renderHistory(); }
+});
+
+applyThreshold(lsGet(TH_KEY) || 16);
+renderHistory();
+updateButtons();
+render();
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+
+/* ---------- test hooks ---------- */
+window.__fit = {
+  get: function(){
+    return {
+      state: S.state,
+      cur: +(S.curMs * 3.6).toFixed(1),
+      max: +(S.maxMs * 3.6).toFixed(1),
+      dist: +S.distanceM.toFixed(1),
+      sprints: S.sprintCount,
+      best: +(S.bestSprintMs * 3.6).toFixed(1),
+      elapsed: S.elapsedMs,
+      sprintActive: S.sprintActive
+    };
+  },
+  forceRun: function(){ resetSession(); S.lastTickAt = Date.now(); setState('running'); },
+  feed: function(t, lat, lon, acc, spd){ processSample(t, lat, lon, acc, spd); },
+  finish: function(){ finishSession(true); }
+};
+</script>
+</body>
+</html>
